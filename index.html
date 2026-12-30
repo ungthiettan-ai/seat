@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>8-seat office layout</title>
-<meta name="claude:search" content="Interactive 3D office layout planner for an 8-seat room with two long tables. Add, delete, drag and rotate chairs, computer sets, tables and TVs; objects can overlap freely. Compare the current layout with Option 1 and Option 2, and look from above, from the door or from each seat. Seat buttons turn green, yellow or red by how exposed that screen is.">
+<meta name="claude:search" content="Interactive 3D office layout planner for an 8-seat room with four 2.5 x 1.5 m tables in a 6.5 x 6.5 m room, arranged for screen privacy. Add, delete, drag and rotate chairs, computer sets, tables and TVs; objects can overlap freely. Look from above, from the door or from each seat. Seat buttons turn green, yellow or red by how exposed that screen is.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -43,7 +43,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   <button id="hand" aria-label="Drag to rotate the object" hidden><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button>
   <div id="turn" hidden><button id="rl" aria-label="Rotate 15 degrees counterclockwise"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2.3 6.3M4 4v7h7"/></svg>15°</button><button id="rr" aria-label="Rotate 15 degrees clockwise">15°<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button><button id="del"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>Delete</button></div>
   <div id="add"><button id="plus" aria-expanded="false" aria-controls="menu"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add</button>
-    <div id="menu" hidden><button data-t="chair">Chair + person</button><button data-t="pc">Computer set</button><button data-t="long">Long table</button><button data-t="small">Small desk</button><button data-t="tv">TV</button></div></div>
+    <div id="menu" hidden><button data-t="chair">Chair</button><button data-t="pc">Computer set</button><button data-t="big">Table 2.5 x 1.5 m</button><button data-t="small">Small desk</button><button data-t="tv">TV</button></div></div>
 </main>
 <style>
 #lay button{border-color:#f0752e}
@@ -56,48 +56,47 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 @media(max-width:600px){#bar{gap:8px}#bar div{width:100%;flex:none;gap:6px}#bar button{flex:1;padding:0 4px;font-size:14px}}
 </style>
 <nav id="bar" aria-label="Controls">
-  <div id="lay"><button id="l-now">Current</button><button id="l-o1">Option 1</button><button id="l-o2">Option 2</button></div>
+  <div id="lay"><button id="l-o3">Option</button></div>
   <div id="views"><button id="v-orbit">Overview</button><button id="v-top">Top</button><button id="v-door">From door</button></div>
   <div id="seats"></div>
-  <div><button id="t-people" aria-pressed="true">People</button><button id="t-door" aria-pressed="true">Door open</button><button id="undo">Undo</button><button id="reset">Reset</button></div>
+  <div><button id="t-door" aria-pressed="true">Door open</button><button id="undo">Undo</button><button id="reset">Reset</button></div>
 </nav>
 <script>
 {
-// 1 px in the drawing = 0.0047 m (estimate: long table 4.0 x 1.2 m)
-const S=.0047,W=1226*S,D=1403*S,H=3,px=x=>x*S,pz=y=>(y-13)*S;
+// metres. The door is in the 6.5 m wall, the window in the other 6.5 m wall; COL is the corner column
+const W=6.5,D=6.5,H=3,COL=1;
 const R={g:{t:'Private',c:'#00ff00',ink:'#111'},y:{t:'Visible at an angle',c:'#cfcb13',ink:'#111'},r:{t:'Exposed',c:'#ab3232',ink:'#fff'},n:{t:'No computer',c:'#d9d9d9',ink:'#111'}};
-const DOOR={z0:pz(1165),z1:pz(1385),h:2.1},TW=255*S,TL=851*S,SW=1,SD=.6;
+const DOOR={z0:5.45,z1:6.35,h:2.1},TW=1.5,BL=2.5,TL=5,SW=1,SD=.6;
 
 // ---------- layouts: [type, x, z, rotation]; local -z of a chair or computer is the viewing direction ----------
-const obj=(t,x,y,r=0)=>({t,x:px(x),z:pz(y),r});
-const pair=(x,y,mx,my,r)=>[obj('chair',x,y,r),obj('pc',mx,my,r)];
-const side=(edge,y,d,off=72)=>pair(edge-d*off,y,edge+d*91,y,-d*Math.PI/2);
-const single=x=>pair(x,118,x,264,Math.PI);
-const TV=()=>({t:'tv',x:px(450.5),z:D-.34,r:0});
-const make=(tables,pairs)=>[...tables,...pairs.map(p=>p[0]),...pairs.map(p=>p[1]),TV()];
-const small=[obj('small',691.5,242,Math.PI),obj('small',1041.5,242,Math.PI)];
-const two=()=>[obj('long',327.5,684.5),obj('long',898.5,861.5),...small.map(o=>({...o}))];
-const layouts={
- now:{make:()=>make([obj('long',249.5,610.5),obj('long',976.5,924.5)],[side(122,409,1,46),side(122,848,1,46),side(377,409,-1,64),side(377,848,-1,64),side(849,723,1,64),side(849,1162,1,64),side(1104,723,-1,46),side(1104,1162,-1,46)])},
- o1:{film:true,make:()=>make(two(),[364,610,856].map(y=>side(200,y,1)).concat([615,861,1107].map(y=>side(1026,y,-1)),[single(691.5),single(1041.5)]))},
- o2:{film:true,make:()=>make(two(),[side(200,405,1),side(200,860,1),side(455,965,-1),side(1026,690,-1),side(1026,1180,-1),side(771,535,1),single(691.5),single(1041.5)])}};
+const obj=(t,x,z,r=0)=>({t,x,z,r});
+const pair=(x,z,mx,mz,r)=>[obj('chair',x,z,r),obj('pc',mx,mz,r)];
+// edge = table edge on the user's side, d = viewing direction (+1 right/down, -1 left/up)
+const side=(edge,z,d)=>pair(edge-d*.34,z,edge+d*.43,z,-d*Math.PI/2);
+const flatSide=(edge,x,d)=>pair(x,edge-d*.34,x,edge+d*.43,d>0?Math.PI:0);
+const toe=(p,deg)=>{const [c,m]=p,a=deg*Math.PI/180,l=Math.hypot(c.x-m.x,c.z-m.z);m.r+=a;c.r+=a;c.x=m.x+Math.sin(m.r)*l;c.z=m.z+Math.cos(m.r)*l;return p};
+// bx, bz: left and lower edge of the table near the door
+const room=(a,bx=.85,bz=5.75,g=1.2)=>{const p=[flatSide(1.02,1.35,1),flatSide(1.02,2.75,1),side(5.55,1.15,-1),side(5.55,2.35,-1),side(5.55,4.15,-1),side(5.55,5.35,-1),flatSide(bz,bx+2.08-g,-1),flatSide(bz,bx+2.08,-1)].map((q,i)=>toe(q,a[i]));
+  return[obj('big',1.95,1.77,Math.PI/2),obj('big',4.8,1.75),obj('big',4.8,4.75),obj('big',bx+1.25,bz-.75,Math.PI/2),...p.map(q=>q[0]),...p.map(q=>q[1]),obj('tv',.33,3,-Math.PI/2)]};
+const layouts={o3:{film:true,make:()=>room([0,0,20,0,0,-20,-5,5])}};
 
 // ---------- solids: each object is a set of boxes [x, z, width, depth, bottom, top] in its own coordinates ----------
 const mir=(...b)=>[b,[-b[0],...b.slice(1)]];
 const SOLID={
  chair:[...mir(.265,.015,.06,.64,0,.42),[0,-.02,.47,.47,.4,.485],...mir(.275,-.03,.05,.28,.42,.68),[0,.235,.48,.12,.55,1]],
- person:[...mir(.09,-.335,.1,.27,0,.46),[0,-.13,.33,.46,.46,.6],[0,.07,.5,.22,.6,1.33],[0,-.17,.45,.26,.778,.91]],
  pc:[[0,0,.78,.06,.9,1.26],[0,-.02,.26,.18,.742,.9],[-.12,.15,.44,.13,.742,.766],[.28,.15,.23,.19,.742,.777]],
  long:[[0,0,TW,TL,.71,.7415],[0,0,TW*.5,TL-.5,.64,.71],...[-1,0,1].flatMap(k=>mir(TW*.34,k*(TL/2-.32),TW*.14+.06,.07,0,.7))],
+ big:[[0,0,TW,BL,.71,.7415],[0,0,TW*.5,BL-.5,.64,.71],...[-1,1].flatMap(k=>mir(TW*.34,k*(BL/2-.18),TW*.14+.06,.07,0,.7))],
  small:[[0,0,SW,SD,.71,.7415],[0,0,SW-.5,SD*.5,.64,.71],...[-1,1].flatMap(k=>mir(.32,k*SD*.34,.07,SD*.14+.06,0,.7))],
+ tvw:[[0,0,1.66,.08,1.02,1.98]],
  tv:[[0,.02,.95,.5,0,.1],[0,.06,.16,.07,.1,1.6],[0,0,1.66,.06,1.02,1.98]]};
-const TOP={long:[TW,TL],small:[SW,SD]},FOOT=[-.35,.4,-.115,.25]; // footprint of a computer set on the table top: x0,x1,z0,z1
-const isT=o=>o.t=='long'||o.t=='small';
-let key='o2',objs=[],people=true,open=true;
-const boxesOf=o=>{const c=Math.cos(o.r),s=Math.sin(o.r),l=o.t=='chair'&&people?SOLID.chair.concat(SOLID.person):SOLID[o.t];
+const TOP={long:[TW,TL],big:[TW,BL],small:[SW,SD]},FOOT=[-.35,.4,-.115,.25]; // footprint of a computer set on the table top: x0,x1,z0,z1
+const isT=o=>o.t in TOP;
+let key='o3',objs=[],open=true;
+const boxesOf=o=>{const c=Math.cos(o.r),s=Math.sin(o.r),l=SOLID[o.t];
   return l.map(([x,z,w,d,a,b])=>({x:o.x+x*c+z*s,z:o.z-x*s+z*c,c,s,w:w/2,d:d/2,a,b}))};
 const flat=(x0,z0,x1,z1,a=0,b=9)=>({x:(x0+x1)/2,z:(z0+z1)/2,c:1,s:0,w:(x1-x0)/2,d:(z1-z0)/2,a,b});
-const FIXED=[flat(-3,-3,.012,D+3),flat(W-.012,-3,W+3,D+3),flat(-3,-3,W+3,.055),flat(-3,D-.012,W+3,D+3),flat(-1,-1,px(439),pz(99)+.012)];
+const FIXED=[flat(-3,-3,.012,D+3),flat(W-.012,-3,W+3,D+3),flat(-3,-3,W+3,.055),flat(-3,D-.012,W+3,D+3),flat(-1,-1,COL,COL+.012)];
 const leafBox=a=>{const l=(DOOR.z1-DOOR.z0)/2,c=Math.cos(-a),s=Math.sin(-a);return{x:.03-l*s,z:DOOR.z1-l*c,c,s,w:.03,d:l,a:0,b:2.08}};
 // overlap of two rotated boxes (separating axis theorem); returns the direction and depth that push A out of B
 const lap=(A,B)=>{if(A.a>=B.b-.001||B.a>=A.b-.001)return null;const dx=A.x-B.x,dz=A.z-B.z;let best=null;
@@ -126,7 +125,7 @@ const moveBy=(g,dx,dz)=>{const n=Math.ceil(Math.hypot(dx,dz)/STEP);let ok=true;f
     for(const [a,b] of [[x,z],[x,0],[0,z]]){if(!a&&!b)continue;shift(g,a,b);if(g[0].t=='pc')keepOn(g[0],g[0].host);if(settle(g,.03)){done=true;break}load(g,v)}
     if(!done){ok=false;break}}return ok};
 const spin=(g,o,da)=>{const c=Math.cos(da),s=Math.sin(da);for(const q of g){const x=q.x-o.x,z=q.z-o.z;q.x=o.x+x*c+z*s;q.z=o.z-x*s+z*c;q.r+=da}};
-const RAD={chair:.5,pc:.45,long:2.1,small:.6,tv:.85};
+const RAD={chair:.5,pc:.45,long:2.1,big:1.46,small:.6,tv:.85,tvw:.85};
 const rotBy=(o,da)=>{const g=groupOf(o);setOthers(g);const n=Math.ceil(Math.abs(da)/(STEP/RAD[o.t]));
   for(let i=0;i<n;i++){const v=save(g);spin(g,o,da/n);if(o.t=='pc')keepOn(o,o.host);if(!settle(g,.03)){load(g,v);return false}}return true};
 const host=p=>objs.filter(isT).find(t=>{const [x,z]=local(t,p.x,p.z),[w,d]=TOP[t.t];return Math.abs(x)<=w/2&&Math.abs(z)<=d/2});
@@ -142,19 +141,20 @@ const seg=(o,w,a,b)=>{const c=Math.cos(o.r)*w,s=-Math.sin(o.r)*w;return[o.x-c,o.
 const rate=()=>{const film=layouts[key].film,lo=film?30:60,hi=film?45:75;
   const ch=objs.filter(o=>o.t=='chair'),pcs=objs.filter(o=>o.t=='pc'),tb=objs.filter(isT);
   const eyes=ch.map(o=>({o,p:[o.x-Math.sin(o.r)*.06,o.z-Math.cos(o.r)*.06,1.21]})),st=[];
-  const add=(x,y)=>st.push([px(x),pz(y)]);
-  for(const y of [1185,1275,1370])for(const x of [30,120])add(x,y);
-  for(let y=150;y<=1300;y+=50)add(613,y);for(const y of [1230,1300])for(let x=250;x<=700;x+=50)add(x,y);
-  for(const x of [470,500,530])for(const y of [180,230,300])add(x,y);for(let x=700;x<=1000;x+=50)add(x,1345);for(let x=500;x<=1000;x+=50)add(x,370);
-  for(const [x,z] of st){if(tb.some(t=>{const [a,b]=local(t,x,z),[w,d]=TOP[t.t];return Math.abs(a)<w/2&&b>-d/2&&b<d/2+(t.t=='small'?.8:0)}))continue;
-    if(ch.some(o=>Math.hypot(o.x-x,o.z-z)<.24))continue;eyes.push({p:[x,z,1.6]})}
-  const mons=pcs.map(o=>seg(o,.39,.9,1.26)),tv=objs.filter(o=>o.t=='tv').map(o=>seg(o,.83,1.02,1.98));
+  for(const y of [5.55,5.9,6.25])for(const x of [.15,.55])eyes.push({p:[x,y,1.6]});
+  for(let x=.25;x<W-.2;x+=.25)for(let z=.25;z<D-.2;z+=.25)if(x>COL||z>COL)st.push([x,z]);
+  // skipped: on a table, on a chair, or in the strip along the wall right behind a chair (1.3 m to each side), which only the people sitting there use
+  const strip=(o,x,z)=>{const [a,b]=local(o,x,z),nx=Math.sin(o.r),nz=Math.cos(o.r),wall=k=>{const X=o.x+nx*k,Z=o.z+nz*k;return X<0||X>W||Z<0||Z>D||(X<COL&&Z<COL)};return Math.abs(a)<1.3&&b>-.6&&wall(1.2)};
+  for(const [x,z] of st){if(tb.some(t=>{const [a,b]=local(t,x,z),[w,d]=TOP[t.t];return Math.abs(a)<w/2&&Math.abs(b)<d/2}))continue;
+    if(ch.some(o=>Math.hypot(o.x-x,o.z-z)<.24||strip(o,x,z)))continue;eyes.push({p:[x,z,1.6]})}
+  const mons=pcs.map(o=>seg(o,.39,.9,1.26)),tv=objs.filter(o=>o.t=='tv'||o.t=='tvw').map(o=>seg(o,.83,1.02,1.98));
+  if(open){const l=DOOR.z1-DOOR.z0;tv.push([.03,DOOR.z1,.03+l*Math.sin(1.25),DOOR.z1-l*Math.cos(1.25),0,2.08])}
   ch.forEach(o=>o.rate='n');
   pcs.forEach((m,i)=>{const nx=Math.sin(m.r),nz=Math.cos(m.r),ux=m.x+nx*.75,uz=m.z+nz*.75;
     const own=ch.map(o=>[Math.hypot(o.x-ux,o.z-uz),o]).sort((a,b)=>a[0]-b[0])[0];const me=own&&own[0]<.9?own[1]:null;let r='g';
     for(const e of eyes){if(e.o&&e.o===me)continue;for(const k of [-.3,0,.3]){const p=[m.x+nx*.02+k*nz,m.z+nz*.02-k*nx,1.08],vx=e.p[0]-p[0],vz=e.p[1]-p[1],f=vx*nx+vz*nz,l=vx*nz-vz*nx;
         if(f<=0)continue;const a=Math.atan2(Math.abs(l),f)*57.3;if(a>hi||Math.hypot(f,l)>5||(a>lo&&r!='g'))continue;
-        if(tv.some(w=>hit(e.p,p,w))||mons.some((w,j)=>j!=i&&hit(e.p,p,w)))continue;r=a<=lo?'r':'y'}
+        if(tv.some(w=>hit(e.p,p,w))||mons.some((w,j)=>j!=i&&hit(e.p,p,w)))continue;r=a<=lo||r=='r'?'r':'y';}
       if(r=='r')break}
     if(me)me.rate=r});
 };
@@ -199,11 +199,11 @@ const frame=(ox,oz,yaw=0)=>{const c=Math.cos(yaw),s=Math.sin(yaw);
         if(i<m-1)tri(A[0],B[0],C[0],A[1],B[1],C[1],c3,0);if(i)tri(A[0],C[0],E[0],A[1],C[1],E[1],c3,0)}}
   }};
 const world=frame(0,0),wh='#e9e8e2',wt='#ecebe6';
-const tableGeo=(f,a,l)=>{const big=l>2;
+const tableGeo=(f,a,l)=>{const big=l>2.5;
   f.box(0,.722,0,a,.024,l,'#b39a70');f.box(0,.737,0,a-.004,.008,l-.004,'#f4f4f1');f.box(0,.67,0,a*.5,.07,l-.5,wt);
   for(const z of big?[-1,0,1]:[-1,1]){const q=z*(l/2-(big?.32:.18));f.box(0,.693,q,a*.72,.03,.07,wt);for(const x of [-1,1])f.rod([x*a*.27,.69,q],[x*a*.41,.01,q],.03,wt)}
-  if(big)for(const z of [-1,1]){for(const x of [-.075,.075])f.box(x,.7415,z*l/4,.012,.002,.42,'#6f6f6f');for(const e of [-.21,.21])f.box(0,.7415,z*l/4+e,.15,.002,.004,'#9a9a9a')}};
-group('long',()=>tableGeo(world,TW,TL));group('small',()=>tableGeo(frame(0,0,Math.PI/2),SD,SW));
+  if(l>1.5)for(const z of big?[-1,1]:[0]){for(const x of [-.075,.075])f.box(x,.7415,z*l/4,.012,.002,.42,'#6f6f6f');for(const e of [-.21,.21])f.box(0,.7415,z*l/4+e,.15,.002,.004,'#9a9a9a')}};
+group('long',()=>tableGeo(world,TW,TL));group('big',()=>tableGeo(world,TW,BL));group('small',()=>tableGeo(frame(0,0,Math.PI/2),SD,SW));
 group('pc',()=>{const m=world;
   m.box(0,1.08,0,.78,.36,.035,'#161616');m.box(0,1.08,.0185,.752,.332,.002,'#7fb4dc',1);
   m.box(-.2,1.12,.020,.3,.2,.001,'#f4f7fa',1);m.box(.16,1.08,.020,.34,.26,.001,'#c9dcea',1);
@@ -220,10 +220,7 @@ group('chair',()=>{const c=world,gr='#96918c';
     for(const z of [-.27,.3])c.ball(x*.27,.033,z,.022,.033,.033,'#17171a')}
   c.rod([-.215,.97,.275],[.215,.97,.275],.022,wh);c.rod([-.2,.6,.2],[.2,.6,.2],.022,wh);c.rod([-.25,.41,.1],[.25,.41,.1],.016,wh);
   c.sheet([-.2,.6,.205],[.2,.6,.205],[.225,.8,.24],[-.225,.8,.24],gr);c.sheet([-.225,.8,.24],[.225,.8,.24],[.215,.97,.28],[-.215,.97,.28],gr)});
-group('person',()=>{const b=world,c='#5b6570',k='#d8b395';
-  b.ball(0,.76,.07,.18,.3,.115,c,.75);b.cyl(0,1.08,.06,.045,.12,k);b.ball(0,1.21,.04,.085,.115,.1,k);b.ball(0,1.235,.06,.093,.11,.1,'#2b211c');
-  for(const x of [-1,1]){b.ball(x*.09,.53,-.13,.075,.07,.24,'#333b45');b.cyl(x*.09,.28,-.31,.05,.46,'#333b45',.055);b.box(x*.09,.04,-.36,.085,.07,.22,'#eeeeee');
-    b.ball(x*.2,.88,.03,.05,.16,.055,c);b.ball(x*.18,.82,-.14,.04,.04,.15,k)}});
+group('tvw',()=>{const t=world;t.box(0,1.5,0,1.66,.95,.05,'#121212');t.box(0,1.5,-.0265,1.63,.92,.002,'#20262c',1);t.box(0,1.5,.035,.4,.3,.03,'#333333')});
 group('tv',()=>{const tv=world;tv.box(0,1.5,0,1.66,.95,.05,'#121212');tv.box(0,1.5,-.0265,1.63,.92,.002,'#20262c',1);tv.box(0,.78,.06,.16,1.5,.07,'#1a1a1a');tv.box(0,.07,.02,.95,.05,.5,'#1a1a1a');for(const x of [-.42,.42])for(const z of [-.2,.24])tv.ball(x,.03,z,.03,.03,.03,'#0c0c0c')});
 const ZL=DOOR.z1-DOOR.z0;
 for(const [n,a] of [['leaf1',1.25],['leaf0',0]])group(n,()=>{const g=frame(.03,DOOR.z1,-a);
@@ -234,7 +231,7 @@ const wz=(z,x0,x1,y0,y1,n,c=wc,e=0)=>pl([x0,y0,z],[x0,y1,z],[x1,y1,z],[x1,y0,z],
 const fl=(y,x0,x1,z0,z1,n,c,e=0)=>pl([x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1],[0,n,0],c,e);
 group('floor',()=>fl(0,0,W,0,D,1,'#8d8f92',2));
 group('ceil',()=>{fl(H,0,W,0,D,-1,'#e4e2de');for(const x of [.28,.72])for(const z of [.2,.5,.8])fl(H-.01,W*x-.15,W*x+.15,D*z-.6,D*z+.6,-1,'#ffffff',1)});
-group('wN',()=>{const a=.12,b=1.95,x0=px(439),zc=pz(99);wz(0,x0,W,0,a,1);wz(.03,x0,W,b,H,1,'#e3e2dc');for(const x of [-.3,.6])world.box(x0/2+x,H/2,zc+.002,.008,H,.004,'#8f9090');world.box(x0/2,1.05,zc+.002,x0,.008,.004,'#8f9090');wz(0,x0,W,a,b,1,'#cfe6f3',1.4);
+group('wN',()=>{const a=.12,b=1.95,x0=COL,zc=COL;wz(0,x0,W,0,a,1);wz(.03,x0,W,b,H,1,'#e3e2dc');for(const x of [0])world.box(x0/2+x,H/2,zc+.002,.008,H,.004,'#8f9090');world.box(x0/2,1.05,zc+.002,x0,.008,.004,'#8f9090');wz(0,x0,W,a,b,1,'#cfe6f3',1.4);
   wz(zc,0,x0,0,H,1);wx(x0,0,zc,0,H,1);fl(H,0,x0,0,zc,1,'#d9d9d9');world.box(x0/2,.04,zc+.006,x0,.08,.012,sk);
   for(let i=0;i<=4;i++)world.box(Math.min(W-.025,x0+.025+(W-x0-.025)*i/4),(a+b)/2,.02,.05,b-a,.04,'#f2f2f2');
   world.box((W+x0)/2,a,.05,W-x0,.04,.1,'#f2f2f2');world.box((W+x0)/2,b,.04,W-x0,.035,.03,'#c9c8c2')});
@@ -243,7 +240,7 @@ group('wE',()=>{wx(W,0,D,0,H,-1);world.box(W-.006,.04,D/2,.012,.08,D,sk)});
 group('wW',()=>{const{z0,z1,h}=DOOR;wx(0,0,z0,0,H,1);wx(0,z1,D,0,H,1);wx(0,z0,z1,h,H,1);
   world.box(.006,.04,z0/2,.012,.08,z0,sk);
   for(const z of [z0-.025,z1+.025])world.box(0,h/2,z,.06,h,.05,'#efefef');world.box(0,h+.025,(z0+z1)/2,.06,.05,z1-z0+.1,'#efefef');
-  for(let z=1.2;z<z0;z+=1.2)world.box(.002,H/2,z,.004,H,.008,'#8f9090');world.box(.002,1.05,z0/2,.004,.008,z0,'#8f9090');
+  for(let z=COL+1.2;z<z0;z+=1.2)world.box(.002,H/2,z,.004,H,.008,'#8f9090');world.box(.002,1.05,z0/2,.004,.008,z0,'#8f9090');
   fl(-.002,-1.3,0,z0-.6,D,1,'#8a8a8a');wx(-1.3,z0-.6,D,0,H,1,'#b9b6b0')});
 
 // ---------- WebGL ----------
@@ -273,7 +270,7 @@ const mul=(a,b)=>{const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j
 const look=(e,t,up)=>{const z=norm(sub(e,t)),x=norm(cross(up,z)),y=cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1])};
 const persp=(f,a,n,r)=>{const t=1/Math.tan(f/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(r+n)/(n-r),-1,0,0,2*r*n/(n-r),0])};
 const sun=norm([-.32,1,-.42]),C=[W/2,.3,D/2];
-const SL=mul(new Float32Array([1/5.2,0,0,0,0,1/5.2,0,0,0,0,-1/6,0,0,0,-1,1]),look(C.map((c,i)=>c+sun[i]*6),C,[0,0,-1]));
+const SL=mul(new Float32Array([1/5.4,0,0,0,0,1/5.4,0,0,0,0,-1/6,0,0,0,-1,1]),look(C.map((c,i)=>c+sun[i]*6),C,[0,0,-1]));
 let prog,dprog,dO,U,smFB,smT,SZ=2048;
 const mk=(v,f)=>{const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}gl.linkProgram(p);return p};
 const data=new Float32Array(V);
@@ -291,14 +288,14 @@ const init=()=>{
 const draw1=n=>gl.drawArrays(gl.TRIANGLES,...groups[n]);
 const drawObjs=(loc,main)=>{for(const o of objs){gl.uniform4f(loc,o.x,o.z,Math.cos(o.r),Math.sin(o.r));
     if(main)gl.uniform1f(U('hl'),o===sel||(sel&&isT(sel)&&o.host===sel)?(blocked?2:1):0);
-    draw1(o.t);if(o.t=='chair'&&people&&o!==sitter)draw1('person')}
+    draw1(o.t);}
   gl.uniform4f(loc,0,0,1,0);if(main)gl.uniform1f(U('hl'),0)};
 
 // ---------- camera ----------
 const FOV=.8,EYEFOV=1.15,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-let mode='orbit',seat=-1,sitter=null,sel=null,blocked=false,orb={yaw:-.6,pitch:.82,zoom:1},eye={p:[0,0,0],yaw:0,pitch:0,fov:EYEFOV};
+let mode='orbit',seat=-1,sel=null,blocked=false,orb={yaw:-.6,pitch:.82,zoom:1},eye={p:[0,0,0],yaw:0,pitch:0,fov:EYEFOV};
 let cam=null,from=null,t0=0,shadowDirty=true,queued=false,MV=null,ray0=null;
-const dist=()=>{const a=stage.clientWidth/stage.clientHeight,t=2*Math.tan(FOV/2);return Math.max(8.2/t,7.8/(t*a))*(mode=='top'?1.2:1.3)*orb.zoom};
+const dist=()=>{const a=stage.clientWidth/stage.clientHeight,t=2*Math.tan(FOV/2);return Math.max(8.6/t,8.8/(t*a))*(mode=='top'?1.2:1.3)*orb.zoom};
 const want=()=>{
   if(mode=='orbit'||mode=='top'){const d=dist(),c=Math.cos(orb.pitch),t=[W/2,.35,D/2];
     return{e:[t[0]+d*c*Math.sin(orb.yaw),t[1]+d*Math.sin(orb.pitch),t[2]+d*c*Math.cos(orb.yaw)],yaw:orb.yaw,pitch:orb.pitch,fov:FOV}}
@@ -329,17 +326,17 @@ const proj=(x,y,z,w,h)=>{const q=[0,1,3].map(k=>MV[k]*x+MV[4+k]*y+MV[8+k]*z+MV[1
 const gizmo=(w,h)=>{const on=!!sel&&(mode=='orbit'||mode=='top')&&!from;$('hand').hidden=$('turn').hidden=!on;$('ring').style.display=on?'':'none';if(!on)return;
   const r=ringR(sel),y=plane(sel),at=a=>proj(sel.x+Math.sin(a)*r,y,sel.z+Math.cos(a)*r,w,h);
   $('arc').setAttribute('d',Array.from({length:49},(_,i)=>(i?'L':'M')+at(i/48*Math.PI*2).map(v=>v.toFixed(1)).join(' ')).join(''));
-  let a=sel.r+(isT(sel)&&sel.t=='long'?Math.PI/2:0),p=at(a);if(p[0]<24||p[0]>w-24||p[1]<24||p[1]>h-24)p=at(a+=Math.PI);
+  let a=sel.r+(sel.t=='long'||sel.t=='big'?Math.PI/2:0),p=at(a);if(p[0]<24||p[0]>w-24||p[1]<24||p[1]>h-24)p=at(a+=Math.PI);
   const m=proj(sel.x,y,sel.z,w,h),l=Math.hypot(p[0]-m[0],p[1]-m[1])||1;if(l<62)p=[m[0]+(p[0]-m[0])/l*62,m[1]+(p[1]-m[1])/l*62];
   $('hand').style.transform=`translate(${Math.min(w-46,Math.max(2,p[0]-22))}px,${Math.min(h-46,Math.max(2,p[1]-22))}px)`};
 
 // ---------- state, saving, undo ----------
-const KEY='hai-ban-dai-v1',hist={now:[],o1:[],o2:[]};let store={};try{store=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const KEY='office-layout-v5',hist={o3:[]};let store={};try{store=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 const snap=()=>objs.map(o=>[o.x,o.z,o.r,o.host?objs.indexOf(o.host):-1,o.t]);
 const put=v=>{sel=null;objs=v.map(([x,z,r,,t])=>({t,x,z,r}));objs.forEach((o,i)=>{if(o.t=='pc')o.host=objs[v[i][3]]||host(o)});objs=objs.filter(o=>o.t!='pc'||o.host)};
 // older saves have no object type: take it from the original layout order
 const valid=v=>{if(!Array.isArray(v))return null;const q=v.map((a,i)=>Array.isArray(a)&&a.length==4&&v.length==objs.length?[...a,objs[i].t]:a);
-  return q.every(a=>Array.isArray(a)&&a.length==5&&a.slice(0,4).every(Number.isFinite)&&SOLID[a[4]]&&a[4]!='person')?q:null};
+  return q.every(a=>Array.isArray(a)&&a.length==5&&a.slice(0,4).every(Number.isFinite)&&SOLID[a[4]])?q:null};
 const keepState=()=>{store[key]=snap();try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
 const fresh=()=>{objs=layouts[key].make();objs.forEach(o=>{if(o.t=='pc')o.host=host(o)});objs.filter(o=>o.t=='chair').forEach(freeUp)};
 const seatBtns=()=>{const n=objs.filter(o=>o.t=='chair').length,s=$('seats');if(s.children.length==n)return;
@@ -349,31 +346,30 @@ const refresh=()=>{seatBtns();rate();objs.filter(o=>o.t=='chair').forEach((o,i)=
   $('undo').disabled=!hist[key].length;shadowDirty=true;ask()};
 const begin=()=>snap(),commit=v=>{if(JSON.stringify(v)!=JSON.stringify(snap())){hist[key].push(v);if(hist[key].length>60)hist[key].shift();keepState()}refresh()};
 const setL=k=>{key=k;sel=null;fresh();const v=valid(store[k]);if(v)put(v);
-  for(const n of ['now','o1','o2'])$('l-'+n).setAttribute('aria-pressed',n==k);refresh();resit()};
-for(const v of ['now','o1','o2'])$('l-'+v).onclick=()=>setL(v);
+  for(const n of ['o3'])$('l-'+n).setAttribute('aria-pressed',n==k);refresh();resit()};
+for(const v of ['o3'])$('l-'+v).onclick=()=>setL(v);
 $('undo').onclick=()=>{const v=hist[key].pop();if(v){put(v);keepState();refresh();resit()}};
 $('reset').onclick=()=>{const v=snap();fresh();if(JSON.stringify(v)!=JSON.stringify(snap()))hist[key].push(v);delete store[key];try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}sel=null;refresh();resit()};
 const mark=()=>{for(const v of ['orbit','top','door'])$('v-'+v).setAttribute('aria-pressed',mode==v);[...$('seats').children].forEach((b,i)=>b.setAttribute('aria-pressed',seat==i))};
-const go=m=>{mode=m;seat=-1;sitter=null;
+const go=m=>{mode=m;seat=-1;
   if(m=='orbit')orb={yaw:-.6,pitch:.82,zoom:1};if(m=='top')orb={yaw:0,pitch:1.5707,zoom:1};
   if(m=='door')eye={p:[.1,1.58,(DOOR.z0+DOOR.z1)/2-.05],yaw:-.75,pitch:.16,fov:EYEFOV};
   shadowDirty=true;mark();fly()};
-const sit=i=>{const o=objs.filter(q=>q.t=='chair')[i];mode='seat';seat=i;sitter=o;sel=null;
+const sit=i=>{const o=objs.filter(q=>q.t=='chair')[i];mode='seat';seat=i;sel=null;
   eye={p:[o.x-Math.sin(o.r)*.06,1.21,o.z-Math.cos(o.r)*.06],yaw:o.r,pitch:.1,fov:EYEFOV};shadowDirty=true;mark();fly()};
 for(const v of ['orbit','top','door'])$('v-'+v).onclick=()=>go(v);
-$('t-people').onclick=e=>{people=!people;e.currentTarget.setAttribute('aria-pressed',people);shadowDirty=true;ask()};
 $('t-door').onclick=e=>{const b=e.currentTarget;
-  open=!open;b.setAttribute('aria-pressed',open);b.textContent=open?'Door open':'Door closed';shadowDirty=true;ask()};
+  open=!open;b.setAttribute('aria-pressed',open);b.textContent=open?'Door open':'Door closed';refresh()};
 
 // ---------- add, delete ----------
 const LIMIT=60;
 const placePc=p=>{const ts=objs.filter(isT);if(sel&&(isT(sel)||sel.host)){const t=isT(sel)?sel:sel.host;ts.splice(ts.indexOf(t),1);ts.unshift(t)}
-  let first=null;for(const t of ts){const c=Math.cos(t.r),n=Math.sin(t.r),L=t.t=='long',list=L?[...Array(33)].flatMap((_,i)=>{const z=(i%2?-1:1)*Math.ceil(i/2)*.1;return[[-.17,z,-Math.PI/2],[.17,z,Math.PI/2]]}):[[0,-.1,0]];
+  let first=null;for(const t of ts){const c=Math.cos(t.r),n=Math.sin(t.r),L=t.t!='small',list=L?[...Array(t.t=='long'?33:17)].flatMap((_,i)=>{const z=(i%2?-1:1)*Math.ceil(i/2)*.1;const q=TW/2-.43;return[[-q,z,-Math.PI/2],[q,z,Math.PI/2]]}):[[0,-.1,0]];
     for(const [x,z,r] of list){p.x=t.x+x*c+z*n;p.z=t.z-x*n+z*c;p.r=t.r+r;p.host=t;keepOn(p,t);first=first||[p.x,p.z,p.r,t];setOthers([p],true);if(!touch([p]))return true}}
   if(!first)return false;[p.x,p.z,p.r,p.host]=first;return true};
 const addObj=t=>{if(objs.length>=LIMIT)return;if(!out())go('top');const v=begin(),o={t,x:W*.5,z:D*.55,r:0};
   if(t=='pc'){if(!placePc(o))return;objs.push(o)}
-  else{objs.push(o);const tries=t=='long'?[0,Math.PI/2]:[0];for(const r of tries){o.x=W*.5;o.z=D*.55;o.r=r;freeUp(o);setOthers([o],true);if(!touch([o]))break}}
+  else{objs.push(o);const tries=t=='big'?[0,Math.PI/2]:[0];for(const r of tries){o.x=W*.5;o.z=D*.55;o.r=r;freeUp(o);setOthers([o],true);if(!touch([o]))break}}
   sel=o;blocked=false;commit(v)};
 const delObj=()=>{if(!sel)return;const v=begin(),g=groupOf(sel);objs=objs.filter(o=>!g.includes(o));sel=null;commit(v)};
 const openMenu=x=>{$('menu').hidden=!x;$('plus').setAttribute('aria-expanded',x);if(x)$('menu').querySelector('[data-t=pc]').disabled=!objs.some(isT)};
@@ -420,9 +416,8 @@ cv.tabIndex=0;cv.style.outline='none';cv.addEventListener('keydown',e=>{const k=
   else if(e.key=='q')nudgeR(Math.PI/36);else if(e.key=='e')nudgeR(-Math.PI/36);else if(e.key=='Delete'||e.key=='Backspace'){e.preventDefault();delObj()}else if(e.key=='Escape'){sel=null;ask()}
   else if((e.ctrlKey||e.metaKey)&&e.key=='z'){e.preventDefault();$('undo').click()}else if(e.key=='+')zoom(.9);else if(e.key=='-')zoom(1.1)});
 if(!gl){const p=document.createElement('p');p.style.padding='24px';p.textContent='This browser does not support WebGL 2, so the 3D model cannot be shown.';stage.append(p)}
-else{init();const ro=new ResizeObserver(ask);ro.observe(stage);setL('o2');go('orbit');
+else{init();const ro=new ResizeObserver(ask);ro.observe(stage);setL('o3');go('orbit');
   cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListener('webglcontextrestored',()=>{init();shadowDirty=true;ask()})}
-/*TEST*/
 }
 </script>
 </body>
